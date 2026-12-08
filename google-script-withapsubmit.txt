@@ -49,7 +49,9 @@ function doPost(e) {
           item.jobCode || '',
           item.hours || '',
           item.rate || '',
-          item.amount || ''
+          item.amount || '',
+          data.l2Approver || '',
+          item.gl || ''
         ];
         
         sheet.appendRow(row);
@@ -116,7 +118,9 @@ function handleAPSubmission(data, sheet) {
           item.jobCode || '',
           item.hours || '',
           item.rate || '',
-          item.amount || ''
+          item.amount || '',
+          data.l2Approver || '',
+          item.gl || ''
         ];
         
         sheet.appendRow(row);

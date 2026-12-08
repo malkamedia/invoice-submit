@@ -322,12 +322,42 @@
             border-bottom: 1px solid var(--color-gray-200);
         }
 
-        .table-header th:nth-child(1) { width: 50%; min-width: 200px; }
-        .table-header th:nth-child(2) { width: 15%; min-width: 80px; }
-        .table-header th:nth-child(3) { width: 12%; min-width: 60px; }
-        .table-header th:nth-child(4) { width: 12%; min-width: 60px; }
-        .table-header th:nth-child(5) { width: 12%; min-width: 70px; }
-        .table-header th:nth-child(6) { width: 8%; min-width: 60px; }
+        .table-header th:nth-child(1) { width: 26%; min-width: 200px; }
+        .table-header th:nth-child(2) { width: 30%; min-width: 390px; } /* GL String */
+        .table-header th:nth-child(3) { width: 10%; min-width: 80px; }
+        .table-header th:nth-child(4) { width: 9%; min-width: 60px; }
+        .table-header th:nth-child(5) { width: 9%; min-width: 60px; }
+        .table-header th:nth-child(6) { width: 10%; min-width: 70px; }
+        .table-header th:nth-child(7) { width: 6%; min-width: 60px; }
+
+        /* Read-only GL string: wide enough to show the full 41-character code */
+        .gl-string {
+            min-width: 380px;
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: var(--color-gray-600, #4b5563);
+            background: var(--color-gray-100, #f3f4f6);
+            cursor: default;
+        }
+
+        /* Auto-filled fields: greyed out so it's clear no action is needed */
+        .auto-filled {
+            background: #f3f4f6 !important;
+            color: #6b7280 !important;
+            border-style: dashed !important;
+            cursor: default;
+        }
+
+        .auto-note {
+            display: block;
+            font-size: 11px;
+            font-weight: 400;
+            font-style: italic;
+            text-transform: none;
+            letter-spacing: normal;
+            color: #6b7280;
+            margin-top: 2px;
+        }
 
         .table-row {
             border-bottom: 1px solid var(--color-gray-100);
@@ -779,7 +809,7 @@
                                value="Malka Media Group LLC" class="form-input" required>
                         <input id="hiring-manager" type="text" placeholder="Hiring Manager" 
                                class="form-input" required>
-                        <input id="hiring-manager-email" type="email" placeholder="hiringmanager@malkamedia.com" 
+                        <input id="hiring-manager-email" type="email" placeholder="hiringmanager@malkamedia.com"
                                class="form-input" required>
                     </div>
                     
@@ -796,6 +826,13 @@
                             <option value="40473">40473 - ML Malka Creative Services</option>
                             <option value="40386">40386 - ML Malka Account Management</option>
                         </select>
+                    </div>
+
+                    <!-- L2 Approver (auto-filled from hiring manager email, read-only) -->
+                    <div class="cost-center-field">
+                        <label for="l2-approver" class="detail-label">L2 Approver <span class="auto-note">(auto-filled from hiring manager, no action needed)</span></label>
+                        <input id="l2-approver" type="text" class="form-input auto-filled" readonly tabindex="-1"
+                               placeholder="Auto-filled from hiring manager">
                     </div>
                 </div>
                 
@@ -857,6 +894,7 @@
                 <thead class="table-header">
                     <tr>
                         <th>Service / Item</th>
+                        <th>GL String <span class="auto-note">auto-filled, no action needed</span></th>
                         <th class="required-field">Job Code</th>
                         <th>Hours/QTY</th>
                         <th>Rate</th>
@@ -944,6 +982,282 @@
             let currentSessionInvoice = null;
             let hasSubmittedToAP = false;
 
+            // L2 Approver lookup: hiring manager email (lowercase) -> L2 approver
+            const L2_APPROVERS = {
+                'marina.shalman@gendigital.com': 'Marina Shalman',
+                'andy.pidcock@gendigital.com': 'Andrew Pidcock',
+                'andrew.pidcock@gendigital.com': 'Andrew Pidcock',
+                'danielle.karstetter@gendigital.com': 'Andrew Pidcock',
+                'devon.honeyman@gendigital.com': 'Kathryn Redekop',
+                'bianca.bortoluzzi@gendigital.com': 'Kathryn Redekop',
+                'james.macarthur@gendigital.com': 'Kathryn Redekop',
+                'jon.carlo@gendigital.com': 'Kathryn Redekop',
+                'michael.briggs@gendigital.com': 'Kathryn Redekop',
+                'mike.briggs@gendigital.com': 'Kathryn Redekop',
+                'kathryn.redekop@gendigital.com': 'Kathryn Redekop',
+                'lily.hamilton@gendigital.com': 'Kathryn Redekop',
+                'matt.kaunitz@gendigital.com': 'Matt Kaunitz',
+                'matthew.kaunitz@gendigital.com': 'Matt Kaunitz',
+                'adrienne.rosenberg@gendigital.com': 'Adrienne Rosenberg'
+            };
+
+            // GL lookup: service item -> GL account code (941 or 951). Services not listed (Fringe) stay blank.
+            const GL_PREFIX = '1066-100-10600-5038-5118';
+            const GL_SUFFIX = '-0000-0000-00000';
+            const SERVICE_GL_CODES = {
+                'A. 2nd Assistant Camera': '941',
+                'A. 2nd Assistant Director': '941',
+                'A. Assistant Camera': '941',
+                'A. Assistant Director': '941',
+                'A. Audio Mixer': '941',
+                'A. Best Boy Electric': '941',
+                'A. Best Boy Grip': '941',
+                'A. Cam Operator': '941',
+                'A. DIT': '941',
+                'A. Director': '941',
+                'A. Director - Commercial': '941',
+                'A. Director of Photography': '941',
+                'A. Director of Photography - Commercial': '941',
+                'A. Electric': '941',
+                'A. Gaffer': '941',
+                'A. Grip': '941',
+                'A. Hair & Makeup Artist': '941',
+                'A. Hair and Makeup Assistant': '941',
+                'A. Jib': '941',
+                'A. Jib Assist': '941',
+                'A. Key Grip': '941',
+                'A. Live Audio Mixer': '941',
+                'A. Livestream Graphic Tech': '941',
+                'A. Location Scout': '941',
+                'A. Photographer': '941',
+                'A. Photographer - Commercial': '941',
+                'A. Producer': '941',
+                'A. Producer - Associate Producer': '941',
+                'A. Producer - Creative Producer': '941',
+                'A. Producer - Executive Producer': '941',
+                'A. Producer - Field': '941',
+                'A. Production Coordinator / PA': '941',
+                'A. Production Designer': '941',
+                'A. Production Manager': '941',
+                'A. Production Sound Engineer': '941',
+                'A. Script Supervisor': '941',
+                'A. Set Medic': '941',
+                'A. Steadicam': '941',
+                'A. Swing': '941',
+                'A. Teamsters / Driver': '941',
+                'A. Technical Director': '941',
+                'A. Teleprompter Operator': '941',
+                'A. VTR Operator': '941',
+                'B. 2nd Assistant Camera': '941',
+                'B. 2nd Assistant Director': '941',
+                'B. Assistant Camera': '941',
+                'B. Assistant Director': '941',
+                'B. Audio Mixer': '941',
+                'B. Best Boy Electric': '941',
+                'B. Best Boy Grip': '941',
+                'B. Cam Operator': '941',
+                'B. DIT': '941',
+                'B. Director': '941',
+                'B. Director - Commercial': '941',
+                'B. Director of Photography': '941',
+                'B. Director of Photography - Commercial': '941',
+                'B. Electric': '941',
+                'B. Gaffer': '941',
+                'B. Grip': '941',
+                'B. Hair & Makeup Artist': '941',
+                'B. Hair and Makeup Assistant': '941',
+                'B. Jib': '941',
+                'B. Jib Assist': '941',
+                'B. Key Grip': '941',
+                'B. Live Audio Mixer': '941',
+                'B. Livestream Graphic Tech': '941',
+                'B. Location Scout': '941',
+                'B. Photographer': '941',
+                'B. Photographer - Commercial': '941',
+                'B. Producer': '941',
+                'B. Producer - Associate Producer': '941',
+                'B. Producer - Creative Producer': '941',
+                'B. Producer - Executive Producer': '941',
+                'B. Producer - Field': '941',
+                'B. Production Coordinator / PA': '941',
+                'B. Production Designer': '941',
+                'B. Production Manager': '941',
+                'B. Production Sound Engineer': '941',
+                'B. Script Supervisor': '941',
+                'B. Set Medic': '941',
+                'B. Steadicam': '941',
+                'B. Swing': '941',
+                'B. Teamsters / Driver': '941',
+                'B. Technical Director': '941',
+                'B. Teleprompter Operator': '941',
+                'B. VTR Operator': '941',
+                'C. Car Rental': '951',
+                'C. Casting Director': '941',
+                'C. Craft Services': '951',
+                'C. Hotels': '951',
+                'C. Meals - Per Diem': '951',
+                'C. Taxi & Rideshare': '951',
+                'D. Airfare': '951',
+                'D. Baggage Fees': '951',
+                'D. Car Rental': '951',
+                'D. Cargo Van / Production Trucking / Camera Truck': '951',
+                'D. Catering': '951',
+                'D. Craft Services': '951',
+                'D. Drone Permit': '951',
+                'D. Hotel': '951',
+                'D. Kit Rental': '951',
+                'D. Location Rental': '951',
+                'D. Other Vehicles': '951',
+                'D. Parking/Tolls/Gas': '951',
+                'D. Per Diems': '951',
+                'D. Set Security': '951',
+                'D. Site Rep': '951',
+                'D. Taxi & Rideshare': '951',
+                'E. Prop Fabrication': '951',
+                'E. Prop Purchase': '951',
+                'E. Prop Rental': '951',
+                'E. Wardrobe Purchase': '951',
+                'E. Wardrobe Rental': '951',
+                'F. Build OT Hours': '941',
+                'F. Condor/Scissor Lift': '951',
+                'F. Crew Parking': '951',
+                'F. Generator & Operator': '941',
+                'F. Misc. Studio Charges': '951',
+                'F. Power Charges': '951',
+                'F. Pre-Light OT Hours': '941',
+                'F. Rental For Build Days': '951',
+                'F. Rental For Strike Days': '951',
+                'F. Rental for Pre-Light Days': '951',
+                'F. Rental for Shoot Days': '951',
+                'F. Shoot OT Hours': '941',
+                'F. Stage Manager/Studio Security': '941',
+                'F. Steeldeck': '951',
+                'F. Strike OT Hours': '941',
+                'G. Art Department Coordinator': '941',
+                'G. Assistant Props': '941',
+                'G. Grips / Riggers': '941',
+                'G. Leadperson': '941',
+                'G. Production Designer': '941',
+                'G. Prop Master': '941',
+                'G. Scenics': '941',
+                'G. Set Designer': '941',
+                'G. Set Dresser': '941',
+                'G. Swing': '941',
+                'G. Wardrobe Assistant': '941',
+                'G. Wardrobe Stylist': '941',
+                'H. Art Department Kit Rentals': '951',
+                'H. Art Department Meals': '951',
+                'H. Art Department Prod Supplies': '951',
+                'H. Art Department Trucking': '951',
+                'H. Car Prep': '951',
+                'H. Messengers/Deliveries': '951',
+                'H. Outside Construction': '951',
+                'H. Set Dressing Purchases': '951',
+                'H. Set Dressing Rentals': '951',
+                'H. Special Effects Rentals': '951',
+                'I. Camera Accessories': '951',
+                'I. Camera Rental': '951',
+                'I. Cinedrives': '951',
+                'I. Crane Head': '951',
+                'I. Crane Rental': '951',
+                'I. Dolly Rental': '951',
+                'I. Expendables': '951',
+                'I. Generator Rental': '951',
+                'I. Grip Rental': '951',
+                'I. Helicopter': '951',
+                'I. Jib Arm': '951',
+                'I. Lenses': '951',
+                'I. Lighting Rental': '951',
+                'I. Production Supplies': '951',
+                'I. Sound Rental': '951',
+                'I. VTR Rental': '951',
+                'I. Walkie Talkie Rental': '951',
+                'J. Dailies': '951',
+                'J. Film': '951',
+                'J. Media / Drives': '951',
+                'J. Process': '951',
+                'J. Transcode / Transfer': '951',
+                'K. Insurance': '951',
+                'K. Misc Other Production Costs': '951',
+                'K. Specialty Service': '951',
+                'L. Agency Fees': '941',
+                'L. Other Talent Related Expenses': '951',
+                'L. Talent Fee': '941',
+                'L. Talent Flights': '951',
+                'L. Talent Hotels': '951',
+                'L. Talent Manager': '941',
+                'L. Talent Meals': '951',
+                'M. Animation Supervisor': '941',
+                'M. Animator (2D)': '941',
+                'M. Animator - Senior (3D)': '941',
+                'M. CMS Manager': '941',
+                'M. Colorist': '941',
+                'M. Editor': '941',
+                'M. Editor - Assistant': '941',
+                'M. Editor - Senior': '941',
+                'M. Graphic Designer': '941',
+                'M. Graphic Designer - Senior': '941',
+                'M. Post Audio Engineer': '941',
+                'M. Post Production Supervisor': '941',
+                'M. Producer - Post': '941',
+                'M. VFX Supervisor': '941',
+                'M. VO Artist': '941',
+                'N. Music Clearance': '951',
+                'N. Music Library Fees': '951',
+                'N. Stock Image Licensing': '951',
+                'N. Stock Video Licensing': '951',
+                'N. Transcriptions and Translations': '951',
+                'O. Art Director': '941',
+                'O. Art Director - Senior': '941',
+                'O. Copywriter': '941',
+                'O. Copywriter - Senior': '941',
+                'O. Creative Director': '941',
+                'O. Creative Director - Associate': '941',
+                'O. Experiential Designer': '941',
+                'O. Experiential Producer': '941',
+                'O. Graphic Designer': '941',
+                'O. Graphic Designer - Senior': '941',
+                'O. Group Creative Director': '941',
+                'O. Illustrator': '941',
+                'O. Storyboard Artist': '941',
+                'O. Strategy - Creative Strategist': '941',
+                'O. Strategy - Strategy Director': '941',
+                'O. UI/UX Designer': '941',
+                'P. Airfare': '951',
+                'P. Car Rental': '951',
+                'P. Catering': '951',
+                'P. Fabrication': '951',
+                'P. Furniture and Decor': '951',
+                'P. Hotel': '951',
+                'P. Per Diems': '951',
+                'P. Shipping and Postage': '951',
+                'P. Signage and Print': '951',
+                'P. Taxi & Rideshare': '951',
+                'Q. Account Director': '941',
+                'Q. Account Manager': '941',
+                'Q. Project Manager': '941',
+                'Q. Project Manager - Senior': '941',
+                'Q. Supervising Project Manager': '941',
+                'R. Airfare': '951',
+                'R. Car Rental': '951',
+                'R. Hotel': '951',
+                'R. Per Diems': '951',
+                'R. Taxi & Rideshare': '951',
+            };
+            const getGLString = (service) => {
+                const code = SERVICE_GL_CODES[service];
+                return code ? GL_PREFIX + code + GL_SUFFIX : '';
+            };
+
+            const updateL2Approver = () => {
+                const email = document.getElementById('hiring-manager-email').value.trim().toLowerCase();
+                document.getElementById('l2-approver').value = L2_APPROVERS[email] || '';
+            };
+
+            const updateGL = (row) => {
+                row.querySelector('.gl-string').value = getGLString(row.querySelector('.service-item').value);
+            };
+
             // Initialize default dates
             const initializeDates = () => {
                 const today = new Date();
@@ -1029,6 +1343,7 @@
                         document.getElementById('cost-center').value = vendorInfo.costCenter;
                     }
                     
+                        updateL2Approver();
                     console.log('Vendor info loaded from previous session');
                 }
                 document.getElementById('welcome-notification').style.display = 'none';
@@ -1436,7 +1751,10 @@
                         </select>
                     </td>
                     <td class="table-cell">
-                        <input type="text" placeholder="######" maxlength="6" 
+                        <input type="text" class="table-input gl-string" readonly tabindex="-1" placeholder="Select a service">
+                    </td>
+                    <td class="table-cell">
+                        <input type="text" placeholder="######" maxlength="6"
                                class="table-input job-code" pattern="[0-9]{6}"
                                value="${copyData ? copyData.jobCode : ''}">
                     </td>
@@ -1463,7 +1781,9 @@
                 if (copyData && copyData.service) {
                     row.querySelector('.service-item').value = copyData.service;
                 }
-                
+                // Fill the GL string for the selected service (also covers copied rows)
+                updateGL(row);
+
                 // Add event listeners
                 const jobCodeInput = row.querySelector('.job-code');
                 jobCodeInput.addEventListener('input', (e) => {
@@ -1478,6 +1798,7 @@
                 quantityInput.addEventListener('input', calculateTotals);
                 rateInput.addEventListener('input', calculateTotals);
                 serviceSelect.addEventListener('change', calculateTotals);
+                serviceSelect.addEventListener('change', () => updateGL(row));
 
                 itemsContainer.appendChild(row);
                 calculateTotals();
@@ -1600,6 +1921,7 @@
                         clientName: document.getElementById('client-name').value,
                         hiringManager: document.getElementById('hiring-manager').value,
                         hiringManagerEmail: document.getElementById('hiring-manager-email').value,
+                        l2Approver: document.getElementById('l2-approver').value,
                         invoiceNumber: document.getElementById('invoice-number').value,
                         invoiceDate: document.getElementById('invoice-date').value,
                         payTerms: document.getElementById('pay-terms').value,
@@ -1622,6 +1944,7 @@
                             invoiceData.items.push({
                                 serviceItem: serviceItem,
                                 jobCode: row.querySelector('.job-code').value,
+                                gl: row.querySelector('.gl-string').value,
                                 hours: row.querySelector('.quantity').value,
                                 rate: row.querySelector('.rate').value,
                                 amount: row.querySelector('.amount-cell').textContent
@@ -1795,6 +2118,13 @@
                         pdf.text(item.hours, colPositions[2], yPosition);
                         pdf.text(`$${parseFloat(item.rate).toFixed(2)}`, colPositions[3], yPosition);
                         pdf.text(`$${amount.toFixed(2)}`, colPositions[4], yPosition);
+                        // GL string on a small line under the service (blank for Fringe items)
+                        if (item.gl) {
+                            pdf.setFontSize(7);
+                            pdf.text(`GL: ${item.gl}`, colPositions[0], yPosition + 3.5);
+                            pdf.setFontSize(9);
+                            yPosition += 3.5;
+                        }
                         yPosition += 6;
                     });
 
@@ -1890,6 +2220,7 @@
                             clientName: document.getElementById('client-name').value,
                             hiringManager: document.getElementById('hiring-manager').value,
                             hiringManagerEmail: document.getElementById('hiring-manager-email').value,
+                            l2Approver: document.getElementById('l2-approver').value,
                             invoiceNumber: document.getElementById('invoice-number').value,
                             invoiceDate: document.getElementById('invoice-date').value,
                             payTerms: document.getElementById('pay-terms').value,
@@ -1908,6 +2239,7 @@
                                 invoiceData.items.push({
                                     serviceItem: serviceItem,
                                     jobCode: row.querySelector('.job-code').value,
+                                    gl: row.querySelector('.gl-string').value,
                                     hours: row.querySelector('.quantity').value,
                                     rate: row.querySelector('.rate').value,
                                     amount: row.querySelector('.amount-cell').textContent
@@ -1940,6 +2272,8 @@
                 };
 
             // Event Listeners
+                document.getElementById('hiring-manager-email').addEventListener('input', updateL2Approver);
+                updateL2Approver();
                 addItemBtn.addEventListener('click', () => createItemRow());
                 downloadPdfBtn.addEventListener('click', generatePDFAndSubmit);
                 document.getElementById('submit-to-ap-btn').addEventListener('click', submitToAP);

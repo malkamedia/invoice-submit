@@ -104,6 +104,8 @@ This invoice system streamlines the vendor payment process by:
    - Y: Line Item Hours/Qty
    - Z: Line Item Rate
    - AA: Line Item Amount
+   - AB: L2 Approver
+   - AC: Line Item GL String
 
 4. **Format the sheet:**
    - Freeze the header row
