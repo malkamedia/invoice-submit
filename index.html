@@ -330,6 +330,12 @@
         .table-header th:nth-child(6) { width: 10%; min-width: 70px; }
         .table-header th:nth-child(7) { width: 6%; min-width: 60px; }
 
+        /* GL column is hidden from the form. The value still exists in the DOM,
+           so it is still sent with submissions and printed in the PDF under each service. */
+        .gl-col {
+            display: none !important;
+        }
+
         /* Read-only GL string: wide enough to show the full 41-character code */
         .gl-string {
             min-width: 380px;
@@ -894,7 +900,7 @@
                 <thead class="table-header">
                     <tr>
                         <th>Service / Item</th>
-                        <th>GL String <span class="auto-note">auto-filled, no action needed</span></th>
+                        <th class="gl-col">GL String <span class="auto-note">auto-filled, no action needed</span></th>
                         <th class="required-field">Job Code</th>
                         <th>Hours/QTY</th>
                         <th>Rate</th>
@@ -1750,7 +1756,7 @@
                             </optgroup>
                         </select>
                     </td>
-                    <td class="table-cell">
+                    <td class="table-cell gl-col">
                         <input type="text" class="table-input gl-string" readonly tabindex="-1" placeholder="Select a service">
                     </td>
                     <td class="table-cell">
@@ -2053,6 +2059,9 @@
                     leftY = addText(invoiceData.clientName || 'N/A', leftCol, leftY);
                     leftY = addText(invoiceData.hiringManager || 'N/A', leftCol, leftY);
                     leftY = addText(invoiceData.hiringManagerEmail || 'N/A', leftCol, leftY);
+                    if (invoiceData.l2Approver) {
+                        leftY = addText(`L2 Approver: ${invoiceData.l2Approver}`, leftCol, leftY);
+                    }
                     
                     rightY = yPosition;
                     const costCenterText = document.getElementById('cost-center').selectedOptions[0]?.text || invoiceData.costCenter;
